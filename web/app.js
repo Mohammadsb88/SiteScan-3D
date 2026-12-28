@@ -302,7 +302,42 @@ function addPinObject(pin) {
   groups.pins.add(g);
 }
 
+function getSiteBounds(site) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = 0;
+  const pushXZ = (x, z) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); };
+  (site.walls || []).forEach((w) => { pushXZ(w.x1, w.z1); pushXZ(w.x2, w.z2); });
+  (site.pins || []).forEach((p) => { pushXZ(p.x, p.z); if (typeof p.y === 'number') minY = Math.min(minY, p.y); });
+  (site.meshChunks || []).forEach((c) => {
+    const v = c.vertices || [];
+    for (let i = 0; i < v.length; i += 3) { pushXZ(v[i], v[i + 2]); minY = Math.min(minY, v[i + 1]); }
+  });
+  if (!isFinite(minX) && site.dwgUnderlay?.walls?.length) {
+    site.dwgUnderlay.walls.forEach(([x1, z1, x2, z2]) => { pushXZ(x1, z1); pushXZ(x2, z2); });
+  }
+  if (!isFinite(minX)) return { cx: 0, cz: 0, span: 14, floorLift: 0 };
+  return {
+    cx: (minX + maxX) / 2,
+    cz: (minZ + maxZ) / 2,
+    span: Math.max(8, maxX - minX, maxZ - minZ),
+    floorLift: minY < -0.05 ? -minY : 0,
+  };
+}
+
+function focusOnSite(site, topDown = false) {
+  const b = getSiteBounds(site);
+  const tgt = new THREE.Vector3(b.cx, 1.1, b.cz);
+  const toPos = topDown
+    ? new THREE.Vector3(b.cx, b.span * 1.45, b.cz + 0.01)
+    : new THREE.Vector3(b.cx + b.span * 0.85, b.span * 0.72, b.cz + b.span * 0.95);
+  camAnim = { fromPos: camera.position.clone(), toPos, fromTgt: controls.target.clone(), toTgt: tgt, t: 0 };
+}
+
 function rebuildAllSiteGeometry(site) {
+  const b = getSiteBounds(site);
+  groups.mesh.position.y = b.floorLift;
+  groups.scanWalls.position.y = 0;
+  groups.pins.position.y = b.floorLift;
+
   renderDwgUnderlay(site);
   clearGroup(groups.scanWalls);
   clearGroup(groups.mesh);
@@ -352,7 +387,7 @@ function refreshPinsFeed(site) {
     row.addEventListener('click', () => {
       const p = pins.find((x) => x.id === row.dataset.pin);
       if (!p) return;
-      const tgt = new THREE.Vector3(p.x, p.y || 1.3, p.z);
+      const tgt = new THREE.Vector3(p.x, (p.y || 1.3) + groups.pins.position.y, p.z);
       camAnim = { fromPos: camera.position.clone(), toPos: tgt.clone().add(new THREE.Vector3(3.2, 2.4, 3.6)), fromTgt: controls.target.clone(), toTgt: tgt, t: 0 };
       const card = document.getElementById('photo-preview');
       if (p.photo) {
@@ -374,7 +409,9 @@ function drawRadar() {
   if (!activeSite) return;
   const w = radarCanvas.width, h = radarCanvas.height;
   rCtx.fillStyle = '#04070e'; rCtx.fillRect(0, 0, w, h);
-  const map = (x, z) => [((x + 30) / 60) * w, ((z + 22) / 44) * h];
+  const maxSpan = Math.max(18, getSiteBounds(activeSite).span * 1.45);
+  const cx = getSiteBounds(activeSite).cx, cz = getSiteBounds(activeSite).cz;
+  const map = (x, z) => [((x - cx) / maxSpan + 0.5) * w, ((z - cz) / maxSpan + 0.5) * h];
 
   if (activeSite.dwgUnderlay?.walls) {
     rCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)'; rCtx.lineWidth = 1; rCtx.beginPath();
@@ -420,6 +457,7 @@ async function loadSiteAndSitesList() {
   updateUsbBanner(info.usb);
   drawQrPattern(info.lanUrls[0] || 'http://127.0.0.1:9096');
   rebuildAllSiteGeometry(activeSite);
+  focusOnSite(activeSite, false);
 }
 
 function updateUsbBanner(usb) {
@@ -444,6 +482,7 @@ function connectEventStream() {
   es.addEventListener('site_switched', (e) => {
     activeSite = JSON.parse(e.data);
     rebuildAllSiteGeometry(activeSite);
+    focusOnSite(activeSite, false);
     toast(`سایت فعال تغییر کرد: ${activeSite.name}`);
   });
   es.addEventListener('scan_delta', (e) => {
@@ -578,6 +617,8 @@ document.querySelectorAll('.dock-btn[data-cam]').forEach((btn) => {
     btn.classList.add('active');
     updateDockIndicator(btn);
     followPhone = false; document.getElementById('btn-follow-cam').classList.remove('active');
+    if (btn.dataset.cam === 'fit' && activeSite) { focusOnSite(activeSite, false); return; }
+    if (btn.dataset.cam === 'top' && activeSite) { focusOnSite(activeSite, true); return; }
     const v = CAM_VIEWS[btn.dataset.cam];
     if (v) camAnim = { fromPos: camera.position.clone(), toPos: new THREE.Vector3(...v.pos), fromTgt: controls.target.clone(), toTgt: new THREE.Vector3(...v.tgt), t: 0 };
   });
