@@ -588,6 +588,46 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   scene.fog.color.setHex(dayTheme ? 0xdbeafe : 0x050811);
 });
 
+// Raycast 2-Point Anchor Lock on DWG / Floor Plane
+const raycaster = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+let downXY = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { downXY = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', async (e) => {
+  if (!anchorMode || Math.hypot(e.clientX - downXY.x, e.clientY - downXY.y) > 6) return;
+  ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
+  ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(ptr, camera);
+
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPt = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(groundPlane, hitPt)) return;
+
+  const pose = activeSite?.pose || { x: 0, z: 0 };
+  const idx = (activeSite?.anchors?.length || 0) + 1;
+  const marker = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.42, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+  );
+  marker.rotation.x = -Math.PI / 2;
+  marker.position.set(hitPt.x, 0.05, hitPt.z);
+  groups.anchors.add(marker);
+
+  const res = await fetch('/api/scan/anchor', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ src: [pose.x || 0, pose.z || 0], dst: [hitPt.x, hitPt.z], reset: idx > 2 }),
+  });
+  const data = await res.json();
+  if (activeSite) activeSite.anchors = data.anchors;
+  toast(`📍 نقطه لنگر ${Math.min(2, idx)} روی مختصات (${hitPt.x.toFixed(1)}, ${hitPt.z.toFixed(1)}) قفل شد`);
+  if ((data.anchors?.length || 0) >= 2) {
+    anchorMode = false;
+    document.getElementById('btn-anchor-mode').classList.remove('active');
+    toast('✅ کالیبراسیون ۲ نقطه‌ای نقشه با موفقیت کامل شد!');
+  }
+});
+
 // ============================================================================
 // 6. SMOOTH ANIMATION LOOP
 // ============================================================================
