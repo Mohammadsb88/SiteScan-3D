@@ -348,7 +348,7 @@ def usb_monitor_loop():
         udid = None
         try:
             res = subprocess.run(
-                ["python3", "-m", "pymobiledevice3", "usbmux", "list", "--no-color"],
+                ["python3", "-m", "pymobiledevice3", "usbmux", "list"],
                 capture_output=True, text=True, timeout=3
             )
             if res.returncode == 0 and res.stdout.strip().startswith("["):
