@@ -308,8 +308,8 @@ private final class FrameColorSampler {
     private let pixelBuffer: CVPixelBuffer
     private let cam: ARCamera
     private let imgSize: CGSize
-    private let yPlane: UnsafePointer<UInt8>
-    private let cbcrPlane: UnsafePointer<UInt8>
+    private let yPlane: UnsafeMutablePointer<UInt8>
+    private let cbcrPlane: UnsafeMutablePointer<UInt8>
     private let yStride: Int
     private let cbcrStride: Int
     private let width: Int

@@ -113,7 +113,7 @@ final class NetworkSync: ObservableObject {
 
     private func loadQueue() {
         guard let data = try? Data(contentsOf: queueFileURL),
-              let arr = try? JSONSerialization.jsonObject(withJSONObject: data) as? [[String: String]] else { return }
+              let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: String]] else { return }
         offlineQueue = arr.compactMap { row in
             guard let ep = row["ep"], let b64 = row["b64"], let d = Data(base64Encoded: b64) else { return nil }
             return (ep, d)
