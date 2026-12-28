@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiteScan-3D Pro Studio — اسکن زنده LiDAR آیفون ۱۸ پرو + کالیبره DWG</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Ambient Propen-style Iridescent Stage Glow Canvas + 3D Viewport -->
+  <canvas id="stage-glow" aria-hidden="true"></canvas>
+  <div id="viewport-3d"></div>
+
+  <!-- Top Liquid-Glass Header Dock -->
+  <header class="glass-shell top-dock spring-enter">
+    <div class="brand-cluster">
+      <div class="liquid-orb" id="live-orb">
+        <div class="orb-ring"></div>
+        <div class="orb-core">3D</div>
+      </div>
+      <div>
+        <h1>SiteScan-3D <span class="badge-pro">LiDAR LIVE STUDIO</span></h1>
+        <p class="subtitle">اسکن زنده iPhone 18 Pro (RoomPlan + Mesh + 48MP) • اتصال USB / Wi-Fi • خروجی AutoCAD</p>
+      </div>
+    </div>
+
+    <!-- Site Switcher Pill -->
+    <div class="site-switcher">
+      <select id="site-select" class="glass-select"></select>
+      <button id="btn-new-site" class="glass-btn ripple-host" title="ساخت پروژه جدید برای ساختمان دیگر">➕ پروژه جدید</button>
+    </div>
+
+    <!-- Connection Capsule (Propen Signature Animated Pill) -->
+    <div class="connection-capsule" id="conn-capsule">
+      <span class="pulse-dot" id="conn-dot"></span>
+      <div class="conn-text">
+        <strong id="conn-title">آماده اتصال آیفون</strong>
+        <small id="conn-sub">Wi-Fi / USB Standby</small>
+      </div>
+      <button id="btn-connect-modal" class="capsule-action ripple-host">🔗 اتصال گوشی</button>
+    </div>
+  </header>
+
+  <!-- Right Floating Liquid-Glass Inspector & Layers -->
+  <aside class="glass-shell side-panel panel-right spring-enter" style="--delay:0.08s">
+    <div class="panel-hdr">
+      <h2>وضعیت زنده اسکن و لایه‌ها</h2>
+      <span class="live-chip" id="tracking-chip">READY</span>
+    </div>
+
+    <!-- Morphing Liquid Progress Stats -->
+    <div class="kpi-grid">
+      <div class="kpi-card specular-card">
+        <span>مساحت اسکن‌شده</span>
+        <strong id="stat-area">0.0 m²</strong>
+      </div>
+      <div class="kpi-card specular-card">
+        <span>دیوارهای تشخیص‌داده‌شده</span>
+        <strong id="stat-walls">0.0 m</strong>
+      </div>
+      <div class="kpi-card specular-card">
+        <span>پین تجهیزات + عکس</span>
+        <strong id="stat-pins">0</strong>
+      </div>
+      <div class="kpi-card specular-card">
+        <span>قطعات مش سه‌بعدی</span>
+        <strong id="stat-chunks">0</strong>
+      </div>
+    </div>
+
+    <!-- Interactive Tools Capsule Bar -->
+    <div class="section-label">ابزارهای زنده و کالیبراسیون</div>
+    <div class="tools-stack">
+      <button id="btn-sim-scan" class="glass-btn accent ripple-host">⚡ شبیه‌سازی زنده اسکن آیفون</button>
+      <button id="btn-follow-cam" class="glass-btn ripple-host"><span class="dot"></span>تعقیب زنده موقعیت آیفون</button>
+      <button id="btn-anchor-mode" class="glass-btn ripple-host">📍 قفل ۲ نقطه‌ای روی نقشه (DWG Align)</button>
+      <button id="btn-diff-mode" class="glass-btn ripple-host"><span class="dot"></span>نمایش مغایرت با نقشه DWG</button>
+    </div>
+
+    <div class="section-label">لایه‌های نمایش سه‌بعدی</div>
+    <div class="layer-toggles">
+      <label class="toggle-pill"><input type="checkbox" id="lyr-dwg" checked /><span>پلان مرجع اتوکد (DWG Underlay)</span></label>
+      <label class="toggle-pill"><input type="checkbox" id="lyr-scan-walls" checked /><span>دیوارهای اسکن‌شده آیفون (As-Built)</span></label>
+      <label class="toggle-pill"><input type="checkbox" id="lyr-mesh" checked /><span>ابر سه‌بعدی LiDAR Mesh</span></label>
+      <label class="toggle-pill"><input type="checkbox" id="lyr-heat" checked /><span>نقشه حرارتی پوشش (سبز = اسکن‌شده)</span></label>
+      <label class="toggle-pill"><input type="checkbox" id="lyr-pins" checked /><span>پین تابلوها، دوربین‌ها و عکس‌های 48MP</span></label>
+    </div>
+
+    <div class="export-bar">
+      <button id="btn-export-dxf" class="glass-btn emerald ripple-host">📐 خروجی AutoCAD (.dxf)</button>
+      <button id="btn-export-glb" class="glass-btn cyan ripple-host">🧊 مدل سه‌بعدی (.glb)</button>
+      <button id="btn-clear-scan" class="glass-btn danger ripple-host">🗑 پاک‌سازی اسکن</button>
+    </div>
+  </aside>
+
+  <!-- Left Liquid-Glass Feed, Photos & Radar Mini-Map -->
+  <aside class="glass-shell side-panel panel-left spring-enter" style="--delay:0.14s">
+    <div class="panel-hdr">
+      <h2>ایستگاه‌های عکس و رادار زنده</h2>
+      <span class="badge-mini" id="usb-badge">USB: STANDBY</span>
+    </div>
+
+    <!-- Live Photo Keyframe Drawer -->
+    <div id="photo-preview" class="photo-card hidden">
+      <img id="photo-img" src="" alt="Keyframe" />
+      <div class="photo-caption">
+        <strong id="photo-title">-</strong>
+        <span id="photo-meta">-</span>
+      </div>
+    </div>
+
+    <div class="pins-feed" id="pins-feed">
+      <div class="empty-hint">
+        هنوز پین یا عکسی از آیفون دریافت نشده است.<br/>
+        برای تست فوری انیمیشن و جریان داده، دکمه <b>⚡ شبیه‌سازی زنده</b> را بزنید یا آیفون ۱۸ پرو را وصل کنید.
+      </div>
+    </div>
+
+    <!-- Coverage Mini-Map Radar -->
+    <div class="radar-box">
+      <div class="radar-hdr">
+        <span>رادار پوشش و موقعیت زنده آیفون</span>
+        <em id="pose-readout">0.0, 0.0 m</em>
+      </div>
+      <canvas id="radar-canvas" width="280" height="190"></canvas>
+    </div>
+  </aside>
+
+  <!-- Bottom Floating Camera Modes Dock (Propen Liquid Stretch Indicator) -->
+  <nav class="glass-shell bottom-dock spring-enter" style="--delay:0.2s">
+    <div class="dock-indicator" id="dock-indicator"></div>
+    <button class="dock-btn active ripple-host" data-cam="iso">نمای سه‌بعدی کامل</button>
+    <button class="dock-btn ripple-host" data-cam="top">نمای پلان (Coverage)</button>
+    <button class="dock-btn ripple-host" data-cam="walk">نمای چشم اسکنر</button>
+    <button class="dock-btn ripple-host" id="btn-theme">شب / روز</button>
+  </nav>
+
+  <!-- New Site Modal -->
+  <div id="new-site-modal" class="modal-backdrop hidden">
+    <div class="glass-shell modal-card">
+      <div class="panel-hdr">
+        <h2>ساخت پروژه اسکن جدید (ساختمان / سوله دیگر)</h2>
+        <button class="close-x" id="close-new-site">✕</button>
+      </div>
+      <label class="field-label">نام سایت یا ساختمان:</label>
+      <input type="text" id="new-site-name" class="glass-input" placeholder="مثلاً: سوله تولید شماره ۲ یا برج اداری طبقه ۴" />
+      <label class="toggle-pill" style="margin:12px 0;">
+        <input type="checkbox" id="new-site-dwg" />
+        <span>اضافه‌کردن پلان DWG نمونه به عنوان زیرکار مرجع</span>
+      </label>
+      <div class="modal-actions">
+        <button id="confirm-new-site" class="glass-btn accent ripple-host">ایجاد و فعال‌سازی پروژه</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect iPhone 18 Pro Modal (Wi-Fi QR + USB iproxy) -->
+  <div id="connect-modal" class="modal-backdrop hidden">
+    <div class="glass-shell modal-card wide">
+      <div class="panel-hdr">
+        <h2>اتصال زنده آیفون ۱۸ پرو (Wi-Fi / USB Cable)</h2>
+        <button class="close-x" id="close-connect">✕</button>
+      </div>
+      <div class="connect-grid">
+        <div class="connect-pane">
+          <h3>۱. اتصال بی‌سیم روی وای‌فای / هات‌اسپات</h3>
+          <p>گوشی را به همین وای‌فای وصل کنید و آدرس زیر را در اپ <b>SiteScan-3D iOS</b> وارد یا اسکن کنید:</p>
+          <div class="url-box" id="lan-urls">در حال دریافت آدرس...</div>
+          <canvas id="qr-canvas" width="160" height="160" class="qr-box"></canvas>
+        </div>
+        <div class="connect-pane">
+          <h3>۲. اتصال پرسرعت با سیم (USB Cable)</h3>
+          <p>وقتی کابل USB به فدورا وصل شد، برای انتقال پرسرعت روی پورت ثابت بدون نیاز به وای‌فای، سرویس زیر را اجرا کنید:</p>
+          <pre class="cmd-box">pymobiledevice3 usbmux forward 9096 9096</pre>
+          <div class="usb-status-box" id="usb-modal-status">وضعیت کابل USB: در انتظار اتصال آیفون...</div>
+          <button id="btn-copy-ios-hint" class="glass-btn ripple-host" style="margin-top:8px;">📋 راهنمای نصب اپ آیفون (.ipa)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

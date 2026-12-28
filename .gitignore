@@ -1,0 +1,9 @@
+node_modules/
+scans/
+exports/
+__pycache__/
+*.xcodeproj
+ios-app/build/
+ios-app/Payload/
+*.ipa
+.DS_Store

@@ -1,0 +1,43 @@
+name: Build SiteScan3D iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Build Unsigned iOS IPA
+        working-directory: ios-app
+        run: |
+          xcodebuild \
+            -project SiteScan3D.xcodeproj \
+            -scheme SiteScan3D \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SiteScan3D.app Payload/
+          zip -qry SiteScan3D-unsigned.ipa Payload
+
+      - name: Upload Unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SiteScan3D-iOS-Unsigned-IPA
+          path: ios-app/SiteScan3D-unsigned.ipa
