@@ -16,22 +16,30 @@ final class NetworkSync: ObservableObject {
     private let session: URLSession
 
     init() {
-        let saved = UserDefaults.standard.string(forKey: "sitescan_server_url") ?? "http://192.168.1.100:9096"
+        let saved = UserDefaults.standard.string(forKey: "sitescan_server_url") ?? "http://10.135.215.45:9096"
         self.serverURLString = saved
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         self.queueFileURL = docs.appendingPathComponent("sitescan_offline_queue.json")
         let cfg = URLSessionConfiguration.default
-        cfg.timeoutIntervalForRequest = 3.0
-        cfg.timeoutIntervalForResource = 8.0
+        cfg.timeoutIntervalForRequest = 4.0
+        cfg.timeoutIntervalForResource = 18.0
         self.session = URLSession(configuration: cfg)
         loadQueue()
+    }
+
+    func setServerFromQR(_ scanned: String) {
+        let clean = scanned.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.hasPrefix("http://") || clean.hasPrefix("https://") {
+            self.serverURLString = clean
+            Task { await testConnection() }
+        }
     }
 
     func enqueue(endpoint: String, encodable: Encodable) {
         guard let data = try? JSONEncoder().encode(AnyEncodable(encodable)) else { return }
         offlineQueue.append((endpoint: endpoint, body: data))
-        if offlineQueue.count > 400 {
-            offlineQueue.removeFirst(offlineQueue.count - 400)
+        if offlineQueue.count > 600 {
+            offlineQueue.removeFirst(offlineQueue.count - 600)
         }
         pendingQueueCount = offlineQueue.count
         saveQueue()
@@ -48,7 +56,7 @@ final class NetworkSync: ObservableObject {
             let (_, resp) = try await session.data(from: url)
             if let http = resp as? HTTPURLResponse, http.statusCode == 200 {
                 isConnected = true
-                lastStatusText = "متصل به لپ‌تاپ"
+                lastStatusText = "متصل به دسکتاپ"
                 await flush()
             } else {
                 isConnected = false
@@ -105,7 +113,7 @@ final class NetworkSync: ObservableObject {
 
     private func loadQueue() {
         guard let data = try? Data(contentsOf: queueFileURL),
-              let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: String]] else { return }
+              let arr = try? JSONSerialization.jsonObject(withJSONObject: data) as? [[String: String]] else { return }
         offlineQueue = arr.compactMap { row in
             guard let ep = row["ep"], let b64 = row["b64"], let d = Data(base64Encoded: b64) else { return nil }
             return (ep, d)

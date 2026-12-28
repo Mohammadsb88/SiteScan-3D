@@ -19,8 +19,10 @@ targets:
     settings:
       base:
         INFOPLIST_KEY_CFBundleDisplayName: "SiteScan 3D"
-        INFOPLIST_KEY_NSCameraUsageDescription: "نیاز به دوربین و اسکنر LiDAR برای اسکن سه‌بعدی محیط و ثبت عکس تجهیزات"
+        INFOPLIST_KEY_NSCameraUsageDescription: "نیاز به دوربین و اسکنر LiDAR برای اسکن سه‌بعدی رنگی محیط، عکاسی و اسکن QR اتصال"
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "ارتباط زنده با استودیوی SiteScan-3D روی لپ‌تاپ از طریق وای‌فای یا کابل USB"
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "2"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

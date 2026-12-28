@@ -26,9 +26,10 @@ struct ARViewportRepresentable: UIViewRepresentable {
 struct ContentView: View {
     @ObservedObject var sync: NetworkSync
     @StateObject private var scanner: LiDARScannerCoordinator
-    @State private var selectedKind: EquipmentKind = .cctv
+    @State private var selectedKind: EquipmentKind = .room
     @State private var customLabel = ""
     @State private var showSettings = false
+    @State private var showQRScanner = false
     @State private var statusBanner = ""
 
     init(sync: NetworkSync) {
@@ -41,7 +42,6 @@ struct ContentView: View {
             ARViewportRepresentable(coordinator: scanner)
                 .ignoresSafeArea()
 
-            // Center Target Reticle for LiDAR Raycast Pinning
             Circle()
                 .strokeBorder(Color.cyan.opacity(0.85), lineWidth: 2)
                 .frame(width: 28, height: 28)
@@ -54,13 +54,18 @@ struct ContentView: View {
                         .fill(sync.isConnected ? Color.green : Color.orange)
                         .frame(width: 10, height: 10)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("SiteScan 3D • \(scanner.trackingLabel)")
+                        Text("SiteScan 3D V2 • \(scanner.trackingLabel)")
                             .font(.caption.bold())
-                        Text("\(sync.lastStatusText) • صف: \(sync.pendingQueueCount)")
+                        Text("\(sync.lastStatusText) • \(scanner.totalTrianglesCaptured) مثلث رنگی")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    Button { showQRScanner = true } label: {
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.title2)
+                            .foregroundStyle(.mint)
+                    }
                     Button { showSettings.toggle() } label: {
                         Image(systemName: "link.circle.fill")
                             .font(.title2)
@@ -78,7 +83,7 @@ struct ContentView: View {
                         .font(.caption.bold())
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.72), in: Capsule())
+                        .background(Color.black.opacity(0.75), in: Capsule())
                         .foregroundStyle(.mint)
                 }
 
@@ -94,10 +99,10 @@ struct ContentView: View {
                     .pickerStyle(.segmented)
 
                     HStack(spacing: 8) {
-                        TextField("نام پین (مثلاً MP یا CAM-01)", text: $customLabel)
+                        TextField("نام نقطه (مبل، تابلو، دوربین...)", text: $customLabel)
                             .textFieldStyle(.roundedBorder)
                         Button {
-                            scanner.capturePin(kind: selectedKind, label: customLabel, notes: "Live LiDAR 48MP Pin")
+                            scanner.capturePin(kind: selectedKind, label: customLabel, notes: "Live RGB LiDAR Pin")
                             statusBanner = "📍 ثبت شد + ارسال عکس"
                             customLabel = ""
                         } label: {
@@ -110,12 +115,12 @@ struct ContentView: View {
                         }
                     }
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Button {
                             if scanner.isScanning { scanner.pauseSession() }
                             else { scanner.startSession() }
                         } label: {
-                            Label(scanner.isScanning ? "توقف اسکن" : "شروع اسکن LiDAR", systemImage: scanner.isScanning ? "pause.fill" : "arkit")
+                            Label(scanner.isScanning ? "توقف اسکن" : "شروع اسکن رنگی", systemImage: scanner.isScanning ? "pause.fill" : "arkit")
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 11)
                                 .background((scanner.isScanning ? Color.red : Color.green).gradient, in: RoundedRectangle(cornerRadius: 14))
@@ -124,11 +129,15 @@ struct ContentView: View {
                         }
 
                         Button {
-                            Task { await sync.testConnection() }
+                            scanner.uploadFullHDColoredMesh()
+                            statusBanner = "🎨 در حال ارسال مش کامل تمام‌رنگی HD..."
                         } label: {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .padding(12)
-                                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                            Label("ارسال HD", systemImage: "square.and.arrow.up.fill")
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 11)
+                                .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 14))
+                                .foregroundStyle(.white)
+                                .font(.caption.bold())
                         }
                     }
                 }
@@ -138,27 +147,34 @@ struct ContentView: View {
                 .padding(.bottom, 10)
             }
         }
+        .sheet(isPresented: $showQRScanner) {
+            QRScannerSheet { code in
+                sync.setServerFromQR(code)
+                statusBanner = "✅ متصل شد به: \(code)"
+            }
+        }
         .sheet(isPresented: $showSettings) {
             NavigationStack {
                 Form {
-                    Section("آدرس لپ‌تاپ (Wi-Fi یا کابل USB)") {
-                        TextField("http://192.168.1.100:9096", text: $sync.serverURLString)
+                    Section("اتصال سریع") {
+                        Button("📷 اسکن کد QR از صفحه لپ‌تاپ") {
+                            showSettings = false
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showQRScanner = true }
+                        }
+                        TextField("http://10.135.215.45:9096", text: $sync.serverURLString)
                             .keyboardType(.URL)
                             .autocorrectionDisabled()
-                        Button("استفاده از تونل کابل USB (127.0.0.1:9096)") {
-                            sync.serverURLString = "http://127.0.0.1:9096"
-                        }
-                        Button("تست اتصال و ارسال صف آفلاین") {
+                        Button("تست اتصال و ارسال صف آفلاین (\(sync.pendingQueueCount))") {
                             Task { await sync.testConnection() }
                         }
                     }
-                    Section("اطلاعات سنسور") {
+                    Section("آمار سنسور LiDAR تمام‌رنگی") {
                         Text("پشتیبانی LiDAR Mesh: \(scanner.supportsLiDAR ? "فعال (Pro)" : "فقط AR")")
-                        Text("دیوارهای ارسالی: \(scanner.wallsDetectedCount)")
-                        Text("قطعات مش ارسالی: \(scanner.meshChunksSent)")
+                        Text("مثلث‌های رنگی ثبت‌شده: \(scanner.totalTrianglesCaptured)")
+                        Text("دیوارهای تشخیص‌داده‌شده: \(scanner.wallsDetectedCount)")
                     }
                 }
-                .navigationTitle("تنظیمات SiteScan 3D")
+                .navigationTitle("تنظیمات SiteScan 3D V2")
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { Button("بستن") { showSettings = false } }
                 }

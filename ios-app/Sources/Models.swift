@@ -24,7 +24,9 @@ struct WallDTO: Codable {
 struct MeshChunkDTO: Codable {
     var id: String
     var vertices: [Float]
+    var colors: [Float]?
     var indices: [Int]
+    var hd: Bool
     var color: String
 }
 
@@ -58,14 +60,16 @@ enum EquipmentKind: String, CaseIterable, Identifiable {
     case cctv = "cctv"
     case tray = "tray"
     case fire = "fire"
+    case room = "note"
     var id: String { rawValue }
 
     var persianTitle: String {
         switch self {
-        case .panel: return "تابلو برق"
-        case .cctv: return "دوربین FOV"
-        case .tray: return "سینی کابل"
+        case .panel: return "تابلو"
+        case .cctv: return "دوربین"
+        case .tray: return "سینی"
         case .fire: return "حریق"
+        case .room: return "وسیله/اتاق"
         }
     }
 }

@@ -222,6 +222,14 @@ html, body {
 
 /* Layer Toggles */
 .layer-toggles { display: flex; flex-direction: column; gap: 5px; }
+
+.slice-box {
+  padding: 9px 11px; border-radius: 13px;
+  background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.25);
+}
+.slice-hdr { display: flex; justify-content: space-between; font-size: 11px; color: #bae6fd; margin-bottom: 5px; }
+.slice-hdr em { font-style: normal; font-family: var(--mono); color: #34d399; direction: ltr; font-weight: 700; }
+.slice-box input { width: 100%; accent-color: var(--cyan); }
 .toggle-pill {
   display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 11px;
   background: rgba(15, 23, 42, 0.56); border: 1px solid rgba(148, 163, 184, 0.14);
